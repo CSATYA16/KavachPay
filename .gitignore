@@ -13,4 +13,9 @@ backend/*.db-shm
 .env.local
 .env.*
 !.env.example
+android-app/.gradle/
+android-app/build/
+android-app/app/build/
+android-app/local.properties
+*.iml
 .aistudio/

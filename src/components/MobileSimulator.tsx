@@ -28,7 +28,9 @@ import {
   RefreshCw,
   Volume2,
   Square,
+  MonitorSmartphone,
 } from 'lucide-react';
+import type { NativeTelemetryPayload } from '../types/nativeBridge';
 import {
   CollectRequestItem,
   LedgerEntry,
@@ -226,6 +228,108 @@ export const MobileSimulator: React.FC<MobileSimulatorProps> = ({
   const [guardianBusy, setGuardianBusy] = useState<boolean>(false);
   const [incomingCallOpen, setIncomingCallOpen] = useState<boolean>(false);
   const [callSeconds, setCallSeconds] = useState<number>(0);
+  const [nativeConnected, setNativeConnected] = useState<boolean>(() =>
+    typeof window !== 'undefined' && Boolean(window.KavachAndroidBridge),
+  );
+  const [nativeTelemetry, setNativeTelemetry] =
+    useState<NativeTelemetryPayload>({
+      activeCall: false,
+      screenSharing: false,
+    });
+
+  // Refs keep the global native telemetry callback stable without stale closures
+  const inputRef = React.useRef(input);
+  const onInputChangeRef = React.useRef(onInputChange);
+  const manualSimCallRef = React.useRef(false);
+  const prevNativeCallRef = React.useRef(false);
+  const prevNativeScreenRef = React.useRef(false);
+
+  useEffect(() => {
+    inputRef.current = input;
+  }, [input]);
+
+  useEffect(() => {
+    onInputChangeRef.current = onInputChange;
+  }, [onInputChange]);
+
+  // Register window.kavachUpdateNativeTelemetry for the Android Kotlin WebView bridge
+  useEffect(() => {
+    const applyTelemetry = (payload: NativeTelemetryPayload) => {
+      if (!payload || typeof payload !== 'object') return;
+      setNativeConnected(true);
+      setNativeTelemetry({
+        activeCall: Boolean(payload.activeCall),
+        callLabel: payload.callLabel,
+        screenSharing: Boolean(payload.screenSharing),
+        screenLabel: payload.screenLabel,
+        sdkVersion: payload.sdkVersion,
+      });
+
+      const current = inputRef.current;
+      let nextCall = current.signals.activeUnknownCall;
+      let nextScreen = current.signals.screenSharingActive;
+      let changed = false;
+
+      if (payload.activeCall) {
+        if (!current.signals.activeUnknownCall) {
+          nextCall = true;
+          changed = true;
+        }
+        manualSimCallRef.current = false;
+      } else if (prevNativeCallRef.current && !manualSimCallRef.current) {
+        if (current.signals.activeUnknownCall) {
+          nextCall = false;
+          changed = true;
+        }
+      }
+
+      if (payload.screenSharing) {
+        if (!current.signals.screenSharingActive) {
+          nextScreen = true;
+          changed = true;
+        }
+      } else if (prevNativeScreenRef.current) {
+        if (current.signals.screenSharingActive) {
+          nextScreen = false;
+          changed = true;
+        }
+      }
+
+      prevNativeCallRef.current = Boolean(payload.activeCall);
+      prevNativeScreenRef.current = Boolean(payload.screenSharing);
+
+      if (changed) {
+        onInputChangeRef.current({
+          ...current,
+          signals: {
+            ...current.signals,
+            activeUnknownCall: nextCall,
+            screenSharingActive: nextScreen,
+          },
+        });
+      }
+    };
+
+    window.kavachUpdateNativeTelemetry = applyTelemetry;
+
+    // Pull initial snapshot immediately if already inside KavachPay Android app
+    if (window.KavachAndroidBridge) {
+      setNativeConnected(true);
+      try {
+        const raw = window.KavachAndroidBridge.getLatestTelemetryJson?.();
+        if (raw) {
+          const parsed = JSON.parse(raw) as NativeTelemetryPayload;
+          applyTelemetry(parsed);
+        }
+      } catch {
+        // ignore initial pull parse errors
+      }
+    }
+
+    return () => {
+      delete window.kavachUpdateNativeTelemetry;
+    };
+  }, []);
 
   // Live ticking timer for simulated ongoing unknown call
   useEffect(() => {
@@ -248,6 +352,7 @@ export const MobileSimulator: React.FC<MobileSimulatorProps> = ({
   };
 
   const handleAnswerScamCall = () => {
+    manualSimCallRef.current = true;
     setIncomingCallOpen(false);
     setCallSeconds(0);
     onInputChange({
@@ -260,6 +365,7 @@ export const MobileSimulator: React.FC<MobileSimulatorProps> = ({
   };
 
   const handleEndScamCall = () => {
+    manualSimCallRef.current = false;
     setCallSeconds(0);
     onInputChange({
       ...input,
@@ -671,7 +777,7 @@ export const MobileSimulator: React.FC<MobileSimulatorProps> = ({
             </div>
           )}
 
-          {/* Realistic Ongoing-Call Bar when Active Unknown Call is ON */}
+          {/* Live OS / Simulated Ongoing-Call Bar */}
           {input.signals.activeUnknownCall && (
             <div
               data-testid="ongoing-call-bar"
@@ -680,18 +786,41 @@ export const MobileSimulator: React.FC<MobileSimulatorProps> = ({
               <div className="flex items-center gap-1.5 min-w-0">
                 <PhoneCall className="w-3 h-3 shrink-0 animate-pulse" />
                 <span className="truncate tabular-nums">
-                  Ongoing Call: +91 98XXX-XX412 (Unsaved) •{' '}
-                  {formatCallDuration(callSeconds)}
+                  {nativeTelemetry.activeCall
+                    ? `Live OS Signal: Active Voice Call Detected${
+                        nativeTelemetry.callLabel
+                          ? ` (${nativeTelemetry.callLabel})`
+                          : ''
+                      } • ${formatCallDuration(callSeconds)}`
+                    : `Ongoing Call: +91 98XXX-XX412 (Unsaved) • ${formatCallDuration(callSeconds)}`}
                 </span>
               </div>
-              <button
-                type="button"
-                data-testid="end-scam-call-btn"
-                onClick={handleEndScamCall}
-                className="px-2 py-0.5 rounded bg-white/20 hover:bg-white/30 text-[10px] font-bold uppercase tracking-wide shrink-0 cursor-pointer"
-              >
-                End
-              </button>
+              {!nativeTelemetry.activeCall && (
+                <button
+                  type="button"
+                  data-testid="end-scam-call-btn"
+                  onClick={handleEndScamCall}
+                  className="px-2 py-0.5 rounded bg-white/20 hover:bg-white/30 text-[10px] font-bold uppercase tracking-wide shrink-0 cursor-pointer"
+                >
+                  End
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* Live OS Screen Sharing / Recording Banner */}
+          {nativeTelemetry.screenSharing && (
+            <div
+              data-testid="native-screen-share-bar"
+              className="px-3 py-1.5 bg-amber-600 text-white flex items-center gap-1.5 text-[11px] font-medium shrink-0"
+            >
+              <MonitorSmartphone className="w-3 h-3 shrink-0 animate-pulse" />
+              <span className="truncate">
+                Live OS Signal: Screen Sharing / Recording Active
+                {nativeTelemetry.screenLabel
+                  ? ` (${nativeTelemetry.screenLabel})`
+                  : ''}
+              </span>
             </div>
           )}
 
@@ -718,9 +847,19 @@ export const MobileSimulator: React.FC<MobileSimulatorProps> = ({
                   <div className="text-sm font-bold text-slate-900 leading-tight truncate">
                     BharatFlow UPI
                   </div>
-                  <div className="text-[10px] text-slate-500 leading-tight truncate">
-                    Protected by KavachPay SDK
-                  </div>
+                  {nativeConnected ? (
+                    <span
+                      data-testid="android-os-telemetry-pill"
+                      className="mt-0.5 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[9px] font-bold text-emerald-700 whitespace-nowrap"
+                    >
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                      Android OS Telemetry
+                    </span>
+                  ) : (
+                    <div className="text-[10px] text-slate-500 leading-tight truncate">
+                      Protected by KavachPay SDK
+                    </div>
+                  )}
                 </div>
               </div>
 

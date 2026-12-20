@@ -6,7 +6,15 @@ const SPEECH_LANG_MAP: Record<Language, string> = {
   mr: 'mr-IN',
 };
 
+function hasNativeAndroidTts(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.KavachAndroidBridge?.speak === 'function'
+  );
+}
+
 export function isSpeechSupported(): boolean {
+  if (hasNativeAndroidTts()) return true;
   return (
     typeof window !== 'undefined' &&
     'speechSynthesis' in window &&
@@ -15,6 +23,17 @@ export function isSpeechSupported(): boolean {
 }
 
 export function stopVoiceAlert(): void {
+  if (
+    typeof window !== 'undefined' &&
+    typeof window.KavachAndroidBridge?.stopSpeaking === 'function'
+  ) {
+    try {
+      window.KavachAndroidBridge.stopSpeaking();
+    } catch {
+      // ignore native bridge cancel errors
+    }
+    return;
+  }
   if (!isSpeechSupported()) return;
   try {
     window.speechSynthesis.cancel();
@@ -28,7 +47,26 @@ export function speakVoiceAlert(
   lang: Language,
   onEnd?: () => void,
 ): boolean {
-  if (!isSpeechSupported() || !text.trim()) return false;
+  if (!text.trim()) return false;
+
+  // Prefer native Android TextToSpeech when running inside KavachPay Android WebView
+  if (hasNativeAndroidTts()) {
+    try {
+      window.KavachAndroidBridge!.speak(text, lang);
+      return true;
+    } catch {
+      // fall through to browser speechSynthesis
+    }
+  }
+
+  if (
+    typeof window === 'undefined' ||
+    !('speechSynthesis' in window) ||
+    typeof window.SpeechSynthesisUtterance === 'undefined'
+  ) {
+    return false;
+  }
+
   try {
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);

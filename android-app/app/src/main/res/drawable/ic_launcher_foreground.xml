@@ -1,0 +1,18 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Shield silhouette -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,23 L78,31 L78,52 C78,66.5 67.8,78.4 54,84 C40.2,78.4 30,66.5 30,52 L30,31 Z" />
+    <!-- Inner cobalt shield inset -->
+    <path
+        android:fillColor="#312E81"
+        android:pathData="M54,28.5 L73,34.8 L73,51.6 C73,63.2 64.9,72.9 54,77.7 C43.1,72.9 35,63.2 35,51.6 L35,34.8 Z" />
+    <!-- Crisp ₹ (INR Rupee) symbol -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M44,41h20v4h-6.3c0.9,1.2 1.5,2.6 1.7,4H64v4h-4.7c-0.7,4.2 -4.2,7.2 -8.8,7.5L59.4,70h-5.8L44.2,59.4V56h5.5c2.9,0 5.1,-1.2 5.6,-3H44v-4h11.1c-0.7,-1.6 -2.4,-3 -5.3,-3H44V41z" />
+</vector>
