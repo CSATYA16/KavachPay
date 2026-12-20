@@ -153,4 +153,3 @@ npm run build
 ```
 
 *Note: All accounts, UPI PINs (`1234`), balances, UTRs, and scam calls operate strictly in a local/sandbox simulation environment.*
-# KavachPay

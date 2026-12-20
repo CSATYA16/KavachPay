@@ -1,0 +1,16 @@
+node_modules/
+build/
+dist/
+coverage/
+backend/.venv/
+backend/__pycache__/
+backend/*.db
+backend/*.db-wal
+backend/*.db-shm
+.DS_Store
+*.log
+.env
+.env.local
+.env.*
+!.env.example
+.aistudio/
