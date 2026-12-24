@@ -3,12 +3,16 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Deep cobalt/indigo gradient-style backdrop -->
+    <!-- Deep cobalt/indigo backdrop -->
+    <path
+        android:fillColor="#0F172A"
+        android:pathData="M0,0h108v108h-108z" />
+    <!-- Rich cobalt upper wave -->
     <path
         android:fillColor="#1E1B4B"
-        android:pathData="M0,0h108v108h-108z" />
+        android:pathData="M0,0h108v86c-28,16 -72,18 -108,0z" />
     <path
         android:fillColor="#4F46E5"
-        android:fillAlpha="0.88"
-        android:pathData="M0,0h108v76c-22,18 -64,26 -108,8z" />
+        android:fillAlpha="0.82"
+        android:pathData="M0,0h108v64c-26,20 -70,26 -108,8z" />
 </vector>

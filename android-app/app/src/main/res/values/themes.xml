@@ -2,8 +2,9 @@
     <style name="Theme.KavachPay" parent="Theme.AppCompat.DayNight.NoActionBar">
         <item name="colorPrimary">@color/kavach_indigo</item>
         <item name="colorPrimaryDark">@color/kavach_indigo_dark</item>
+        <item name="android:windowBackground">@color/kavach_indigo_dark</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
-        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightStatusBar">false</item>
     </style>
 </resources>
